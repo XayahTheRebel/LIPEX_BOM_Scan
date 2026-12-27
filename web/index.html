@@ -5,23 +5,68 @@
 <title>LIPEX · 贴片助手</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script>
 </head><body>
 <input id="file" type="file" hidden><input id="photo" type="file" accept="image/*" hidden>
-<header><div class="identity"><div class="brand" aria-label="Lipex BOM Scan"><span id="brand-icon">◉</span><span id="brand-text">Lipex</span><b>BOM SCAN</b></div><div id="name"></div></div>
+<header><div class="identity"><div class="brand" role="img" aria-label="Lipex"><span id="wordmark">Lipex</span></div><div id="name"></div></div>
+<button id="help" hidden data-icon="help" aria-label="查看导出教程"></button>
+<button id="resume" hidden data-icon="close" aria-label="返回板卡"></button>
 <button id="theme" aria-label="切换主题"><span data-icon="sun"></span><span data-icon="moon"></span></button>
 <button id="import" data-icon="folder" hidden>导入</button></header>
 <main id="start">
-<div class="intro"><h1>从料袋到焊位</h1><p>导入交互式 BOM，扫码查看元件位置。</p></div>
-<div class="art">
-<svg viewBox="0 0 280 202" class="hero" fill="none" stroke-linejoin="round">
-<g transform="translate(140 99) scale(1 .64) rotate(-32) translate(-98 -68)" stroke="#4ce9c1" stroke-width="1.4">
-<rect y="17" width="196" height="136" rx="13" fill="#123e3e"/><rect width="196" height="136" rx="13" fill="#15554e"/>
-<path stroke="#279989" stroke-width="3" d="M20 34h24l15 15h48m-60 65v-14l18-18h65l22 22h26M20 50h18l12 12h30M124 54h22l14-14h18M20 92h24l20-20h83l15 15h16M92 94v30M103 90v34"/>
-<g fill="#102324" stroke-width="4"><circle cx="15" cy="15" r="5"/><circle cx="181" cy="15" r="5"/><circle cx="15" cy="121" r="5"/><circle cx="181" cy="121" r="5"/></g>
-<path d="M65 67h70M65 48h70M65 86h70M44 34h72" stroke="#ffc56b" stroke-width="12" stroke-dasharray="4 6"/>
-<rect x="66" y="36" width="62" height="62" rx="4" fill="#09232a"/><rect x="66" y="29" width="62" height="62" rx="4" fill="#192e39"/>
-<path d="M83 45v29h27M95 46v16h15" stroke-width="5"/><path d="M24 70h29m87-4h33m-33 15h33" stroke="#ffd48a" stroke-width="8" stroke-dasharray="11 7"/>
-</g><path d="M12 60V30h30m196 0h30v30M12 146v30h30m196 0h30v-30" stroke="var(--accent)" stroke-width="3"/>
-</svg>
-</div><div class="begin"><button class="primary" id="begin" data-icon="folder">导入交互式 BOM</button><small>嘉立创 EDA 专业版 · 单板 HTML</small><small>仅在本机解析</small></div>
+<section id="guide" aria-label="交互式 BOM 导出教程" aria-roledescription="轮播">
+<div id="pages">
+<article>
+<h1>导出交互式 BOM</h1>
+<p>在嘉立创 EDA 专业版打开 PCB，<br>点击顶部「导出」→「交互式BOM」。</p>
+<div class="demo" aria-hidden="true">
+  <div class="desktop">
+    <div class="menubar"><span>布局</span><span>工具</span><b>导出 (R)</b><span>下单</span><span>设置</span></div>
+    <div class="tabbar"><span>▣　PCB1</span></div>
+    <svg viewBox="0 0 300 160" class="traces" fill="none">
+      <g stroke="#be4351" stroke-width="5"><path d="M0 117H30L58 89H236L264 117H300M0 42H61L92 73H280"/></g>
+      <path stroke="#5084e6" stroke-width="3" d="M25 0V36L68 79V122L30 160M8 0V57L50 99V115L8 157"/>
+      <g stroke="#d5ae57" stroke-width="1.6"><rect x="34" y="31" width="33" height="70"/><rect x="251" y="66" width="33" height="61"/></g>
+      <g fill="#d74d45"><path d="M39 36h23v14H39zM39 82h23v14H39zM256 72h23v13h-23zM256 110h23v13h-23z"/></g>
+      <g fill="#f7ce7a" font-size="13" font-family="monospace"><text x="40" y="23">R1</text><text x="258" y="58">C2</text></g>
+    </svg>
+    <div class="popup"><span>物料清单(BOM)…</span><span class="omit">···</span><span>ODB++…</span><b>交互式BOM</b><span>Altium Designer…</span></div>
+  </div>
+</div>
+</article>
+<article>
+<h1>也可以导出离线 HTML</h1>
+<p>从「工具」打开「焊接辅助工具」，<br>点击「导出」→「离线html…」。</p>
+<div class="demo" aria-hidden="true">
+  <div class="desktop solder">
+    <div class="menubar"><span>视图</span><span>工具</span><b>导出</b></div>
+    <div class="tabbar"><span>返回编辑器</span></div>
+    <div class="sample"><div>搜位号</div><div>已焊接　　 位号　　　值</div><div>□　　　　R1　　　 10k</div><div>□　　　　R2　　　 10k</div></div>
+    <div class="popup"><span>物料清单(BOM)</span><span>图片…</span><span>3D文件…</span><b>离线html…</b></div>
+  </div>
+</div>
+</article>
+<article>
+<h1>把文件传到手机</h1>
+<p>把导出的 .html 文件完整传到手机。<br>点击下方「导入交互式 BOM」选择文件。</p>
+<div class="demo" aria-hidden="true">
+  <div class="filedemo">
+    <svg viewBox="0 0 284 124" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+      <rect x="11" y="24" width="102" height="69" rx="7"/><path d="M2 100h120l-6 5H8z"/>
+      <g stroke="var(--accent)"><path d="M58 38H44v41h34V51L65 38H58ZM65 38v13h13M55 59l-5 5 5 5m12-10 5 5-5 5m-4-12-4 14"/>
+      <path stroke-dasharray="2 7" d="M130 64h60"/><path d="M187 55l9 9-9 9"/></g>
+      <rect x="212" y="10" width="58" height="106" rx="10"/><path d="M235 18h12m-14 90h16"/>
+      <circle cx="241" cy="64" r="16" stroke="var(--green)"/><path stroke="var(--green)" d="M234 64l5 5 9-10"/>
+    </svg>
+    <b>InteractiveBOM_PCB1.html</b>
+  </div>
+</div>
+</article>
+</div>
+<div id="pager">
+  <button id="prev" data-icon="prev" aria-label="上一页"></button>
+  <div id="dots"></div>
+  <button id="next" data-icon="next" aria-label="下一页"></button>
+</div>
+</section>
+<div class="begin"><button class="primary" id="begin" data-icon="folder">导入交互式 BOM</button><small>仅支持单板 HTML 文件 · 本机解析</small></div>
 </main>
 <main id="work" hidden>
 <div id="progress"><span id="count"></span><div><i id="bar"></i></div><span id="percent"></span></div>

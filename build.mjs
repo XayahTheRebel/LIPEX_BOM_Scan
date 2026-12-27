@@ -7,16 +7,16 @@ copyFileSync('web/app.css',out+'app.css')
 let launcher
 let html=readFileSync('web/index.html','utf8')
 // Brand files are local inputs. Include only the path data, never arbitrary SVG markup.
-for(const id of ['icon','text']){
-  const file='.local/brand/lipex_'+id+'_only.svg'
+for(const id of ['icon','trademark']){
+  const file='.local/brand/'+(id==='icon'?'lipex_icon_only.svg':'trademark_black.svg')
   if(!existsSync(file))continue
   const src=readFileSync(file,'utf8')
   const box=src.match(/viewBox="([-0-9. ]+)"/)?.[1]
   const d=src.match(/ d="([MmLlHhVvZzCcQqSsTtAaEe0-9+., -]+)"/)?.[1]
   if(!box||!d)throw Error('Unexpected SVG in '+file)
   if(id==='icon')launcher={box,d}
-  html=html.replace(new RegExp('<span id="brand-'+id+'">.*?</span>'),
-    '<svg id="brand-'+id+'" viewBox="'+box+'" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>')
+  else html=html.replace('<span id="wordmark">Lipex</span>',
+    '<svg id="wordmark" viewBox="'+box+'" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>')
 }
 writeFileSync(out+'index.html',html)
 

@@ -1,9 +1,12 @@
+import {tutorial} from './tutorial.mjs'
 import {previewCamera} from './camera.mjs'
 import {groupsOf,readLabel,importFile,cache,identity} from './bom.mjs'
 import {createView} from './view.mjs'
 import {frame,photo} from './scan.mjs'
 const $=id=>document.getElementById(id)
 const icons={
+ prev:'M15 6l-6 6 6 6',next:'M9 6l6 6-6 6',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17v.1',
  sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
  moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  folder:'M3 18V5h7l2 3h9v11H3z M12 11v5m-2-2 2 2 2-2',
@@ -15,6 +18,9 @@ const icons={
 for(const el of document.querySelectorAll('[data-icon]')){
   el.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[el.dataset.icon]+'"/></svg>')
 }
+const guide=tutorial()
+$('help').onclick=()=>{camera.release();guide.show()}
+$('resume').onclick=guide.hide
 const scheme=matchMedia('(prefers-color-scheme: dark)')
 let preference
 try{preference=localStorage.getItem('studio-theme')}catch{}
@@ -109,7 +115,7 @@ async function mount(data){
   board=data;key=id;states=new Map()
   try{states=new Map(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
   groups=groupsOf(data);current=[];focus=null
-  $('import').hidden=false
+  guide.hide()
   $('name').textContent=board.name
   $('hint').textContent=!info.gl?'二维兼容模式':info.approximated?info.approximated+' 个位号使用简化模型':'单指旋转 · 双指缩放或平移'
   $('pads').hidden=!info.gl
@@ -186,6 +192,7 @@ dlg.oncancel=e=>{e.preventDefault();closeScanner()}
 $('library').querySelector('.heading button').onclick=()=>$('library').close()
 window.closeSheet=()=>{
   const open=document.querySelector('dialog[open]')
+  if(!open&&!$('resume').hidden){guide.hide();return true}
   if(open===dlg)closeScanner()
   else open?.close()
   return !!open
