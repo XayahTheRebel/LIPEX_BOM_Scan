@@ -1,6 +1,6 @@
 import {frameTarget} from './frame.mjs'
 import * as T from 'three'
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {drawLabels} from './labels.mjs'
 const rad=Math.PI/180
 const v=(x,y)=>new T.Vector2(x,y)
 function points(a,u){
@@ -91,94 +91,84 @@ function outline(b){
   return loops[0]
 }
 export function createView(el,clicked){
-  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,5000)
+  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,12000)
   const canvas=document.createElement('canvas')
   el.append(canvas)
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true})
   const renderer=gl?new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:true}):null
   renderer?.setPixelRatio(Math.min(devicePixelRatio,2.5))
-  const ctrl=new OrbitControls(cam,canvas)
-  ctrl.enableRotate=!!gl
-  ctrl.minZoom=.4;ctrl.maxZoom=24
-  ctrl.minPolarAngle=.02;ctrl.maxPolarAngle=Math.PI-.02
+  const overlay=document.createElement('canvas'),ink=overlay.getContext('2d')
+  el.append(overlay)
   const sun=new T.DirectionalLight(0xfff9ed,2.1)
-  sun.position.set(-50,70,120)
   scene.add(new T.HemisphereLight(0xffffff,0xeaffff,1.95),sun)
   let root,rect,w,h,front,back,items=[],selected=[],focus,flat=false,reverse=false
+  let cx=0,cy=0,sx,sy,k,inset,flight,readState,hits=[]
   const fallback=gl?null:canvas.getContext('2d')
+  const sign=()=>reverse?-1:1
+  const visible=p=>(p.side==='bottom')===reverse
+  function project(p){
+    const px=cam.zoom/k
+    return {p,x:sx+sign()*(p.x-cx)*px,y:sy-(p.y-cy)*px,
+      width:p.w*px,height:p.h*px,angle:-p.ang*rad}
+  }
   function draw(){
     if(!root||!w||!h)return
-    cam.updateMatrixWorld()
+    const distance=Math.max(rect.w,rect.h)*3+100
+    // Keep the usable area's center below the floating controls at every zoom.
+    const cameraY=cy+(sy-h/2)*k/cam.zoom
+    cam.position.set(cx,cameraY,distance*sign())
+    cam.lookAt(cx,cameraY,0)
+    cam.updateProjectionMatrix()
+    sun.position.set(-50,70,120*sign())
     if(renderer)renderer.render(scene,cam)
     else{
-      const ctx=fallback
+      const ctx=fallback,scale=cam.zoom/k
       ctx.setTransform(1,0,0,1,0,0)
       ctx.clearRect(0,0,w,h)
-      const scale=w*cam.zoom/(cam.right-cam.left)
-      ctx.translate(w/2,h/2);ctx.scale(reverse?-scale:scale,scale)
-      ctx.drawImage(reverse?back:front,rect.x-ctrl.target.x,ctrl.target.y-rect.y-rect.h,rect.w,rect.h)
+      ctx.translate(sx,sy);ctx.scale(sign()*scale,scale)
+      ctx.drawImage(reverse?back:front,rect.x-cx,cy-rect.y-rect.h,rect.w,rect.h)
     }
-    const isBack=cam.position.z<ctrl.target.z
-    for(const item of items){
-      const {p,label}=item
-      if(!label)continue
-      const offset=item.node.position.clone().project(cam)
-      label.classList.toggle('dot',p!==focus && (cam.zoom<3||selected.length>8))
-      label.hidden=isBack!==(p.side==='bottom')
-      label.style.left=(offset.x+1)*w/2+'px'
-      label.style.top=(1-offset.y)*h/2+'px'
-    }
+    const targets=(focus?[focus]:selected).filter(visible)
+    hits=drawLabels(ink,targets.map(project),w,h,inset,readState)
   }
   function size(){
     w=el.clientWidth;h=el.clientHeight
     if(!rect||!w||!h)return
+    const nav=el.nextElementSibling
+    inset=Math.min(h/2,nav.offsetTop+nav.offsetHeight+8)
+    const dpr=Math.min(devicePixelRatio,2.5)
+    overlay.width=Math.round(w*dpr);overlay.height=Math.round(h*dpr)
+    overlay.style.width=w+'px';overlay.style.height=h+'px'
+    ink.setTransform(dpr,0,0,dpr,0,0)
     if(renderer)renderer.setSize(w,h)
     else {canvas.width=w;canvas.height=h}
-    const k=Math.max(rect.w/w,rect.h/h)*1.13
-    cam.left=-w*k/2;cam.right=w*k/2;cam.top=h*k/2;cam.bottom=-h*k/2
-    cam.updateProjectionMatrix();draw()
+    k=Math.max(rect.w/Math.max(1,w-28),rect.h/Math.max(1,h-inset-24))
+    sx=w/2;sy=(h+inset)/2
+    cam.left=-sx*k;cam.right=(w-sx)*k;cam.top=h*k/2;cam.bottom=-h*k/2
+    draw()
   }
-  ctrl.addEventListener('change',draw)
   new ResizeObserver(size).observe(el)
-  let flight,readState
   const stopFlight=()=>{
     if(flight!=null)cancelAnimationFrame(flight)
     flight=null
   }
-  ctrl.addEventListener('start',stopFlight)
-  canvas.addEventListener('pointerdown',stopFlight,{capture:true})
-  function fit(side='top',p,tilt=false,animate=false,group=[]){
+  function fit(side='top',p,animate=false,group=[]){
     if(!rect)return
     stopFlight()
-    // Re-measure after the result sheet changes height, before starting the move.
     if(w!==el.clientWidth||h!==el.clientHeight)size()
-    const visible=p?[p]:group.filter(item=>item.side===side)
-    const end=frameTarget(rect,visible,cam.right-cam.left,cam.top-cam.bottom)
-    const from=ctrl.target.clone(),to=new T.Vector3(end.x,end.y,0)
-    const wasBack=cam.position.z<ctrl.target.z
-    const backView=side==='bottom',startZoom=cam.zoom
-    const delta=cam.position.clone().sub(from)
-    const distance=Math.max(rect.w,rect.h)*3
-    const start=new T.Spherical().setFromVector3(delta)
-    const finish=new T.Spherical().setFromVector3(new T.Vector3(tilt ? .07 : 0,tilt ? -.42 : 0,backView?-1:1).multiplyScalar(distance))
-    const turn=Math.atan2(Math.sin(finish.theta-start.theta),Math.cos(finish.theta-start.theta))
+    if(!w||!h)return
+    reverse=side==='bottom'
+    const end=frameTarget(rect,p?[p]:group.filter(visible),(w-28)*k,(h-inset-24)*k)
+    const x=cx,y=cy,z=cam.zoom
     const smooth=animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
     let begin
-    const length=wasBack===backView?530:670
     const update=now=>{
       begin??=now
-      const t=smooth?Math.min(1,Math.max(0,(now-begin)/length)):1
+      const t=smooth?Math.min(1,Math.max(0,(now-begin)/500)):1
       const ease=t*t*(3-2*t)
-      ctrl.target.lerpVectors(from,to,ease)
-      reverse=ease<.5?wasBack:backView
-      const spin=gl?ease:(ease<.5?0:1)
-      cam.position.setFromSphericalCoords(
-        T.MathUtils.lerp(start.radius,finish.radius,ease),
-        T.MathUtils.lerp(start.phi,finish.phi,spin),start.theta+turn*spin
-      ).add(ctrl.target)
-      cam.zoom=startZoom*Math.pow(end.zoom/startZoom,ease)
-      cam.updateProjectionMatrix()
-      if(!ctrl.update())draw()
+      cx=x+(end.x-x)*ease;cy=y+(end.y-y)*ease
+      cam.zoom=z*Math.pow(end.zoom/z,ease)
+      draw()
       flight=t<1?requestAnimationFrame(update):null
     }
     if(smooth)flight=requestAnimationFrame(update)
@@ -187,22 +177,7 @@ export function createView(el,clicked){
   function highlight(list,p,getState){
     if(getState)readState=getState
     selected=list;focus=p
-    for(const item of items){
-      const on=list.includes(item.p)
-      item.node.visible=!flat
-      item.mesh.material=on?item.hot:item.normal
-      item.label?.remove();item.label=null
-      if(on){
-        const mark=document.createElement('button')
-        mark.className='mark'+(p===item.p?' active':' dot')
-        const state=readState?.(item.p)
-        if(state)mark.classList.add('state-'+state)
-        mark.setAttribute('aria-label',item.p.ref)
-        mark.textContent=item.p.ref
-        mark.onclick=()=>clicked(item.p)
-        el.append(mark);item.label=mark
-      }
-    }
+    for(const item of items)item.node.visible=!flat
     draw()
   }
   function mount(board){
@@ -231,7 +206,6 @@ export function createView(el,clicked){
     const cache=new Map()
     const real=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,side:T.DoubleSide})
     const simple=new T.MeshStandardMaterial({color:0x52657a})
-    const hot=new T.MeshBasicMaterial({color:0xffb12f,side:T.DoubleSide})
     let approximated=0
     const nextItems=board.parts.map(p=>{
       const m=p.model,key=[m.uuid,m.rx,m.ry,m.rz].join('/')
@@ -249,27 +223,80 @@ export function createView(el,clicked){
       node.position.set(p.x,p.y,(bottom?-1:1)*board.thickness/2)
       node.rotation.set(bottom?Math.PI:0,0,p.ang*rad,'ZXY')
       node.add(mesh);next.add(node)
-      return {node,mesh,normal,hot,p}
+      return {node,p}
     })
     if(root){
       scene.remove(root)
-      items.forEach(i=>{i.label?.remove();i.normal.dispose();i.hot.dispose()})
       root.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})
     }
     root=next;scene.add(next);rect=bounds;items=nextItems
     ;[front,back]=faces
-    size();highlight([]);fit('top',null,true)
+    flat=false;size();highlight([]);fit('top')
     return {approximated,gl:!!gl}
   }
-  let down
-  canvas.onpointerdown=e=>{down=e.isPrimary?[e.clientX,e.clientY]:null}
-  canvas.onpointerup=e=>{
-    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6||!root)return
-    const ray=new T.Raycaster()
-    ray.setFromCamera(v(e.offsetX/w*2-1,1-e.offsetY/h*2),cam)
-    const hit=ray.intersectObjects(root.children,true)[0]
-    const item=items.find(i=>i.mesh===hit?.object && i.node.visible)
-    if(item)clicked(item.p)
+  const fingers=new Map()
+  let tap
+  function point(e){
+    const r=el.getBoundingClientRect()
+    return {x:e.clientX-r.left,y:e.clientY-r.top}
+  }
+  function gesture(){
+    const [a,b]=fingers.values()
+    if(!b)return a
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(b.x-a.x,b.y-a.y)}
+  }
+  // Keep the same board point under the finger or pinch midpoint on either face.
+  function move(a,b,factor){
+    const before=k/cam.zoom
+    cam.zoom=T.MathUtils.clamp(cam.zoom*factor,.4,24)
+    const after=k/cam.zoom
+    cx+=sign()*((a.x-sx)*before-(b.x-sx)*after)
+    cy-=(a.y-sy)*before-(b.y-sy)*after
+    draw()
+  }
+  el.onpointerdown=e=>{
+    if(e.button!==0||!rect)return
+    stopFlight()
+    el.setPointerCapture(e.pointerId)
+    const pos=point(e)
+    fingers.set(e.pointerId,pos)
+    tap=fingers.size===1?pos:null
+  }
+  el.onpointermove=e=>{
+    if(!fingers.has(e.pointerId))return
+    const pos=point(e)
+    if(tap&&Math.hypot(tap.x-pos.x,tap.y-pos.y)<5)return
+    tap=null
+    const a=gesture()
+    fingers.set(e.pointerId,pos)
+    const b=gesture()
+    move(a,b,a.d>1&&b.d>1?b.d/a.d:1)
+  }
+  el.onpointercancel=el.onlostpointercapture=e=>{
+    if(fingers.delete(e.pointerId))tap=null
+  }
+  el.onpointerup=e=>{
+    if(!fingers.delete(e.pointerId)||!tap)return
+    const {x,y}=point(e),dist=Math.hypot(tap.x-x,tap.y-y)
+    tap=null
+    if(dist>6)return
+    const tag=hits.find(r=>Math.abs(r.x-x)<=r.rx&&Math.abs(r.y-y)<=r.ry)
+    if(tag)return clicked(tag.p)
+    let best=Infinity,target
+    for(const {p} of items){
+      if(!visible(p))continue
+      const q=project(p),dx=x-q.x,dy=y-q.y,c=Math.cos(q.angle),s=Math.sin(q.angle)
+      if(Math.abs(dx*c+dy*s)>q.width/2+3||Math.abs(dy*c-dx*s)>q.height/2+3)continue
+      const d=dx*dx+dy*dy
+      if(d<best){best=d;target=p}
+    }
+    if(target)clicked(target)
+  }
+  el.onwheel=e=>{
+    if(!rect)return
+    e.preventDefault();stopFlight()
+    const pos=point(e)
+    move(pos,pos,Math.exp(-.0015*e.deltaY))
   }
   return {mount,fit,highlight,toggle(){flat=!flat;highlight(selected,focus);return flat}}
 }

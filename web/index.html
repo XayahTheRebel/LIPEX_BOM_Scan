@@ -8,7 +8,7 @@
 <header><div class="identity"><div class="brand" role="img" aria-label="Lipex"><span id="wordmark">Lipex</span></div><div id="name"></div></div>
 <button id="help" hidden data-icon="help" aria-label="查看导出教程"></button>
 <button id="resume" hidden data-icon="close" aria-label="返回板卡"></button>
-<button id="theme" aria-label="切换主题"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+<button id="theme" aria-label="切换主题"><i></i><i></i><i></i><span data-icon="sun"></span><span data-icon="moon"></span></button>
 <button id="import" data-icon="folder" hidden>导入</button></header>
 <main id="start">
 <section id="guide" aria-label="交互式 BOM 导出教程" aria-roledescription="轮播">
@@ -71,9 +71,12 @@
 <main id="work" hidden>
 <div id="progress"><span id="count"></span><div><i id="bar"></i></div><span id="percent"></span></div>
 <section id="stage">
-<nav><button id="top">正面</button><button id="bottom">背面</button><button id="pads">焊盘</button>
-<button id="home" aria-label="全板" data-icon="fit"></button></nav>
-<div id="view"></div><div id="hint"></div><button id="standby" hidden aria-label="关闭待命相机">相机待命 · 关闭</button>
+<div id="view"></div>
+<nav aria-label="板卡视图">
+<div class="faces"><button id="top">正面</button><button id="bottom">背面</button><button id="pads" aria-pressed="false">焊盘</button></div>
+<button id="standby" hidden aria-label="关闭待命相机" data-icon="camera"></button>
+<button id="home" aria-label="全板" data-icon="fit"></button>
+</nav>
 </section>
 <section id="result"></section>
 <footer><button id="list" data-icon="search">查料</button><button class="primary" id="scan" data-icon="scan">扫描料袋</button></footer>

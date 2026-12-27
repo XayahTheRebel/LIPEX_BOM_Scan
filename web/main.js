@@ -5,6 +5,7 @@ import {createView} from './view.mjs'
 import {frame,photo} from './scan.mjs'
 const $=id=>document.getElementById(id)
 const icons={
+ camera:'M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  prev:'M15 6l-6 6 6 6',next:'M9 6l6 6-6 6',
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17v.1',
  sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
@@ -29,13 +30,43 @@ function applyTheme(){
   const theme=preference||(systemLight?'light':'dark')
   const light=theme==='light'
   document.documentElement.dataset.theme=theme
+  $('theme').setAttribute('aria-pressed',String(!light))
   $('theme').setAttribute('aria-label',light?'切换到暗色':'切换到亮色')
   window.StudioAppearance?.setLight(light)
 }
+let reveal
 $('theme').onclick=()=>{
-  preference=document.documentElement.dataset.theme==='light'?'dark':'light'
+  const root=document.documentElement,button=$('theme')
+  preference=(preference||root.dataset.theme)==='light'?'dark':'light'
   try{localStorage.setItem('studio-theme',preference)}catch{}
-  applyTheme()
+  reveal?.skipTransition()
+  if(!document.startViewTransition||!root.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    applyTheme();return
+  }
+  const rect=button.getBoundingClientRect()
+  const x=rect.left+rect.width/2,y=rect.top+rect.height/2
+  const soft=!!CSS.registerProperty&&CSS.supports('mask-image','radial-gradient(black,transparent)')
+  const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+(soft?28:0)+2
+  root.style.setProperty('--origin',x+'px '+y+'px')
+  root.classList.toggle('feather',soft)
+  let animation,t
+  try{t=document.startViewTransition(applyTheme)}
+  catch{root.classList.remove('feather');root.style.removeProperty('--origin');applyTheme();return}
+  reveal=t
+  t.ready.then(()=>{
+    if(reveal!==t)return
+    const frames={clipPath:[0,radius].map(r=>'circle('+r+'px at '+x+'px '+y+'px)')}
+    if(soft)frames['--radius']=['0px',radius+'px']
+    animation=root.animate(frames,{duration:540,easing:'cubic-bezier(.22,.75,.2,1)',
+      pseudoElement:'::view-transition-new(root)',fill:'both'})
+  }).catch(()=>t.skipTransition())
+  t.finished.catch(()=>{}).finally(()=>{
+    animation?.cancel()
+    if(reveal!==t)return
+    reveal=null
+    root.classList.remove('feather')
+    root.style.removeProperty('--origin')
+  })
 }
 scheme.addEventListener('change',applyTheme)
 window.addEventListener('system-theme',applyTheme)
@@ -65,44 +96,52 @@ function panel(msg){
   const result=$('result'),all=total(board.parts),n=done(board.parts)
   $('count').textContent='已贴 '+n+' / '+all
   $('percent').textContent=$('bar').style.width=Math.round(n*100/(all||1))+'%'
+  result.classList.toggle('has-part',!!current.length)
   result.replaceChildren()
   result.scrollTop=0
   const line=add(result,'div','','line')
   if(!current.length){
     add(line,'strong',msg||groups.length+' 种物料 · '+board.parts.length+' 个位号')
-    add(result,'div',msg?'请核对料袋编号，也可以手动查料。':'扫描二维码或查料定位，点选元件查看详情。','sub')
+    if(msg)add(result,'div','请核对料袋编号，也可以手动查料。','sub')
     return
   }
   const p=focus||current[0]
   add(line,'strong',p.code||p.ref,'ell')
-  add(line,'em',done(current)+' / '+total(current)+' 已贴')
+  const skipped=current.length-total(current)
+  add(line,'em',done(current)+' / '+current.length+' 已贴'+(skipped?' · 跳过 '+skipped:''))
   add(result,'div',[p.value,p.mpn,p.pkg].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · '),'sub')
   const chips=add(result,'div','','chips')
-  if(current.length>1)add(chips,'button','全部',!focus?'current':'',()=>choose(current))
+  if(current.length>1)add(chips,'button','全部',!focus?'current':'',()=>choose(current,null,face))
+  let active
   for(const item of current){
     const st=state(item)
-    const btn=add(chips,'button',(st==='done'?'✓ ':st==='skip'?'跳过 ':'')+item.ref+(item.side==='bottom'?' 背':''),(focus===item?'current ':'')+(st==='done'?'done':''),()=>choose(current,item))
-    if(focus===item)chips.scrollLeft=btn.offsetLeft-chips.offsetLeft-60
+    const btn=add(chips,'button',item.ref+(item.side==='bottom'?' 背':''),st,()=>choose(current,item))
+    btn.setAttribute('aria-label',item.ref+(item.side==='bottom'?' 背面':' 正面')+({done:' 已贴',skip:' 已跳过',todo:' 待贴'})[st])
+    if(focus===item){btn.classList.add('current');active=btn}
   }
-  if(focus)add(result,'div',(p.side==='bottom'?'背面':'正面')+'  ·  X '+p.x.toFixed(2)+'  Y '+p.y.toFixed(2)+' mm  ·  '+((p.ang%360+360)%360).toFixed(1)+'°','sub')
+  if(active)chips.scrollLeft=active.offsetLeft-(chips.clientWidth-active.offsetWidth)/2
   const actions=add(result,'div','','actions')
   const set=focus?[focus]:current
-  const usable=set.filter(i=>state(i)!=='skip')
-  if(focus)add(actions,'button',usable.length?'跳过此位':'恢复贴装','',()=>mark(set,usable.length?'skip':'todo'))
-  if(usable.length){
-    const complete=done(usable)===usable.length
-    add(actions,'button',complete?'撤销已贴':focus?'✓  标记已贴':'✓  整组已贴','done',()=>mark(usable,complete?'todo':'done'))
+  for(const [value,label,undo] of [['skip','跳过','撤销跳过'],['done','标记已贴','撤销已贴']]){
+    const applied=set.every(i=>state(i)===value)
+    add(actions,'button',applied?undo:label,value,()=>mark(set,applied?'todo':value))
   }
 }
-function choose(group,p){
+let face='top'
+function choose(group,p,side){
   current=group;focus=p||((group.length===1)?group[0]:null)
   panel()
   view.highlight(group,focus,state)
-  orient((focus||group.find(i=>state(i)==='todo')||group[0]).side,focus,false,true,group)
+  const preferred=side&&group.some(i=>i.side===side)?side:null
+  orient(preferred||(focus||group.find(i=>state(i)==='todo')||group[0]).side,focus,group)
 }
-function orient(side,p,tilt=false,animate=true,group=[]){
-  view.fit(side,p,tilt,animate,group)
-  for(const s of ['top','bottom'])$(s).classList.toggle('on',s===side&&!tilt)
+function orient(side,p,group=[],animate=true){
+  face=side
+  view.fit(side,p,animate,group)
+  for(const s of ['top','bottom']){
+    $(s).classList.toggle('on',s===side)
+    $(s).setAttribute('aria-pressed',String(s===side))
+  }
 }
 async function mount(data){
   const id=await identity(data)
@@ -117,9 +156,9 @@ async function mount(data){
   groups=groupsOf(data);current=[];focus=null
   guide.hide()
   $('name').textContent=board.name
-  $('hint').textContent=!info.gl?'二维兼容模式':info.approximated?info.approximated+' 个位号使用简化模型':'单指旋转 · 双指缩放或平移'
   $('pads').hidden=!info.gl
-  orient('top',null,info.gl,false);panel();warmCamera()
+  $('pads').classList.remove('on');$('pads').setAttribute('aria-pressed','false')
+  panel();orient('top',null,[],false);warmCamera()
 }
 $('begin').onclick=$('import').onclick=()=>{camera.release();$('file').click()}
 $('file').onchange=async e=>{
@@ -132,9 +171,16 @@ $('file').onchange=async e=>{
   }catch(err){toast(/[\u4e00-\u9fff]/.test(err.message)?err.message:'文件格式不兼容，请检查交互式 BOM')}
   finally{$('loading').hidden=true}
 }
-for(const side of ['top','bottom'])$(side).onclick=()=>orient(side,null,false,true,current)
-$('home').onclick=()=>orient('top',null,info.gl)
-$('pads').onclick=()=>$('pads').classList.toggle('on',view.toggle())
+for(const side of ['top','bottom'])$(side).onclick=()=>{
+  // Changing the board view must never silently expand a single-part action to the group.
+  orient(side,focus?.side===side?focus:null,current)
+}
+$('home').onclick=()=>orient(face)
+$('pads').onclick=()=>{
+  const pads=view.toggle()
+  $('pads').classList.toggle('on',pads)
+  $('pads').setAttribute('aria-pressed',String(pads))
+}
 function list(){
   const q=$('query').value.trim().toUpperCase(),rows=$('rows')
   rows.replaceChildren()
@@ -147,7 +193,7 @@ function list(){
     })
     const line=add(btn,'div','','line')
     add(line,'span',(p.code||p.ref)+'  '+(p.value||p.mpn),'ell')
-    add(line,'em',done(g)+'/'+total(g))
+    add(line,'em',done(g)+'/'+g.length)
     add(btn,'div',[p.pkg,p.mpn,g.map(i=>i.ref).join(' ')].join(' · '),'sub')
   }
   if(!hits.length)add(rows,'p','这块板上没有匹配项')
@@ -168,7 +214,6 @@ const camera=previewCamera(video,{
   }),
   onWarm:ready=>{
     $('standby').hidden=!ready
-    $('hint').hidden=ready
   },
   onLost:()=>{token++;$('status').textContent=cameraError}
 })
@@ -205,7 +250,7 @@ function match(texts,id){
   const [code]=codes,group=groups.find(g=>g[0].code===code)
   closeScanner()
   if(group)choose(group)
-  else{view.highlight([]);focus=null;current=[];orient('top');panel('未找到 '+code)}
+  else{view.highlight([]);focus=null;current=[];panel('未找到 '+code);orient(face)}
   return true
 }
 $('scan').onclick=async()=>{
