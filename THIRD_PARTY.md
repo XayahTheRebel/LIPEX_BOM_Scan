@@ -1,0 +1,1 @@
+Three.js (MIT), zxing-wasm (MIT), ZXing-C++ and ZXingWasm.cpp (Apache-2.0) are bundled locally. Only the barcode reader is included. esbuild (MIT) is used at build time. The APK contains notices.txt with the corresponding license terms. See https://github.com/mrdoob/three.js and https://github.com/Sec-ant/zxing-wasm for upstream sources.
