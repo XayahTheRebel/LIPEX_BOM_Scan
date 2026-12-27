@@ -20,7 +20,7 @@ Invoke-CheckedTool node build.mjs
 foreach ($asset in 'index.html','app.css','app.js','notices.txt','zxing_reader.wasm') {
     Copy-Item "build\assets\$asset" "$stage\assets\"
 }
-Invoke-CheckedTool "$bin\aapt2.exe" compile --dir res -o "$stage\res.zip"
+Invoke-CheckedTool "$bin\aapt2.exe" compile --dir build/launcher-res -o "$stage\res.zip"
 Invoke-CheckedTool "$bin\aapt2.exe" link -I $platform --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 -A "$stage\assets" -o "$stage\unsigned.apk" "$stage\res.zip"
 Invoke-CheckedTool javac -encoding UTF-8 -source 8 -target 8 -classpath $platform -d "$stage\classes" src/MainActivity.java
 Invoke-CheckedTool jar cf "$stage\app.jar" -C "$stage\classes" .

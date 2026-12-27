@@ -12,6 +12,10 @@
 4. 可以逐个标记、整组标记或跳过不贴的位号。再次点击可撤销。进度按板卡和位号保存在本机。
 5. 默认跟随系统外观。点顶部的太阳或月亮切换亮暗主题，应用会记住手动选择。手势操作可中断定位动画，系统开启减少动态效果时直接定位。
 
+## 连续扫码
+
+Android 已有相机权限时，载入板卡后会提前打开后置相机。首次授权仍由「扫描料袋」触发。关闭扫描窗口或读到料号后，前台保留相机预览最多 45 秒，期间停止识码，不录音、不保存视频。点击「相机待命 · 关闭」、进入后台、导入文件或从扫描窗口切换到相册或手动输入时释放相机。设备可能显示相机使用指示灯，待命会额外耗电。首次启动相机及待命结束后的首次扫码需要等待硬件就绪。
+
 ## 输入和限制
 
 - 支持包含 `window.files`、`bom_merge`、`designator_info` 和 `web` 的单板导出，最多 100 MB、5000 个位号。不同版本的导出结构可能不同。暂不支持拼板和普通 BOM 表格。
@@ -26,18 +30,18 @@ Windows PowerShell 7、Node.js 22+、JDK 17、Android SDK Platform 35、Build To
 
 ```powershell
 npm ci
-node --test tests/bom.test.mjs tests/frame.test.mjs
+node --test tests/bom.test.mjs tests/frame.test.mjs tests/camera.test.mjs
 ./build.ps1 -Sdk "$env:ANDROID_HOME"
 ```
 
 安装包输出到 `dist/LIPEX_BOM_Scan.apk`。首次构建在 `.local/` 生成独立签名密钥和口令，请妥善保管并自行备份。自编译版本和发布版本签名不同，换签安装前请注意保留进度。
 
-默认使用文字标识。可将授权的单路径 `lipex_icon_only.svg` 和 `lipex_text_only.svg` 放入 `.local/brand/` 参与本机构建。
+默认使用文字标识。可将授权的单路径 `lipex_icon_only.svg` 和 `lipex_text_only.svg` 放入 `.local/brand/` 参与本机构建。应用图标的 SVG 和 PNG 预览会输出至 `dist/`。
 
 运行 `node build.mjs` 可以单独构建网页资源。在本机通过 localhost 提供 `build/assets/` 即可调试。相机需要安全上下文。
 
 ## 测试范围
 
-自动测试包含编号字段解析、正反面分组、坐标变更、拒绝错误文件、单点取景和多位号取景。预览版在桌面 Chromium 移动视口验证了导入、相册识别、亮暗主题、定位动画和位置高亮，安卓真机相机和不同设备兼容性仍需验证。
+自动测试包含编号字段解析、正反面分组、坐标变更、拒绝错误文件、单点取景和多位号取景、连续扫码复用、超时和相机断开。预览版在桌面 Chromium 移动视口验证了导入、相册识别、亮暗主题、定位动画和位置高亮，安卓真机相机和不同设备兼容性仍需验证。
 
 依赖授权见 [THIRD_PARTY.md](THIRD_PARTY.md)。请勿在公开 issue 中上传带有订单、客户信息或未公开电路的原始文件。

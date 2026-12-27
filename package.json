@@ -3,5 +3,8 @@
     "esbuild": "^0.25.12",
     "three": "^0.180.0",
     "zxing-wasm": "^2.2.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
   }
 }

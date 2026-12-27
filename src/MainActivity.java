@@ -57,6 +57,9 @@ public final class MainActivity extends Activity {
     }
 
     private final class Appearance {
+        @JavascriptInterface public boolean cameraGranted() {
+            return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        }
         @JavascriptInterface public boolean isSystemLight() { return systemLight(); }
         @JavascriptInterface public void setLight(boolean light) {
             runOnUiThread(() -> { if (!isDestroyed()) systemBars(light); });
@@ -119,6 +122,10 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // Never draw the Android play-button placeholder on a live camera stream.
+            @Override public android.graphics.Bitmap getDefaultVideoPoster() {
+                return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
                 if (selection != null) selection.onReceiveValue(null);
@@ -174,6 +181,10 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.closeSheet && window.closeSheet()", result -> {
             if (!"true".equals(result)) finish();
         });
+    }
+    @Override protected void onStop() {
+        web.evaluateJavascript("window.releaseCamera && window.releaseCamera()", null);
+        super.onStop();
     }
     @Override protected void onDestroy() {
         finishPick(null);

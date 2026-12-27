@@ -1,3 +1,4 @@
+import {previewCamera} from './camera.mjs'
 import {groupsOf,readLabel,importFile,cache,identity} from './bom.mjs'
 import {createView} from './view.mjs'
 import {frame,photo} from './scan.mjs'
@@ -40,7 +41,7 @@ function add(parent,tag,text,cls,run){
   parent.append(el)
   return el
 }
-let board,groups,key,states,view,info,current=[],focus,timer,stream,token=0
+let board,groups,key,states,view,info,current=[],focus,timer,token=0
 function toast(s){
   clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false
   timer=setTimeout(()=>$('toast').hidden=true,3200)
@@ -112,9 +113,9 @@ async function mount(data){
   $('name').textContent=board.name
   $('hint').textContent=!info.gl?'二维兼容模式':info.approximated?info.approximated+' 个位号使用简化模型':'单指旋转 · 双指缩放或平移'
   $('pads').hidden=!info.gl
-  orient('top',null,info.gl,false);panel()
+  orient('top',null,info.gl,false);panel();warmCamera()
 }
-$('begin').onclick=$('import').onclick=()=>$('file').click()
+$('begin').onclick=$('import').onclick=()=>{camera.release();$('file').click()}
 $('file').onchange=async e=>{
   const file=e.target.files[0];if(!file)return
   e.target.value='';$('loading').hidden=false
@@ -153,14 +154,40 @@ $('list').onclick=()=>library(true)
 $('query').oninput=list
 $('query').onkeydown=e=>{if(e.key==='Enter' && $('rows').childElementCount===1)$('rows').firstChild.click()}
 const dlg=$('camera'),video=dlg.querySelector('video')
-function stop(){
-  token++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null
+const cameraError='相机不可用，请授权相机或选择相册图片'
+let scanning=false
+const camera=previewCamera(video,{
+  getStream:()=>navigator.mediaDevices.getUserMedia({
+    video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false
+  }),
+  onWarm:ready=>{
+    $('standby').hidden=!ready
+    $('hint').hidden=ready
+  },
+  onLost:()=>{token++;$('status').textContent=cameraError}
+})
+// Only prewarm on Android with an existing grant, never prompt during import.
+function warmCamera(){
+  if(board&&!document.hidden&&!dlg.open&&window.StudioAppearance?.cameraGranted?.())camera.acquire(false)
 }
-for(const d of [dlg,$('library')])d.querySelector('.heading button').onclick=()=>d.close()
-dlg.addEventListener('close',stop)
+$('standby').onclick=()=>camera.release()
+function stop(keep=false){
+  token++
+  if(keep && scanning && !document.hidden)camera.standby()
+  else camera.release()
+  scanning=false
+}
+function closeScanner(){
+  stop(true)
+  dlg.close()
+}
+dlg.querySelector('.heading button').onclick=closeScanner
+dlg.oncancel=e=>{e.preventDefault();closeScanner()}
+$('library').querySelector('.heading button').onclick=()=>$('library').close()
 window.closeSheet=()=>{
   const open=document.querySelector('dialog[open]')
-  if(open)open.close()
+  if(open===dlg)closeScanner()
+  else open?.close()
   return !!open
 }
 function match(texts,id){
@@ -169,30 +196,38 @@ function match(texts,id){
   if(!codes.size)return false
   if(codes.size>1){$('status').textContent='识别到多个料号，请只对准一个二维码';return true}
   const [code]=codes,group=groups.find(g=>g[0].code===code)
-  stop();dlg.close()
+  closeScanner()
   if(group)choose(group)
   else{view.highlight([]);focus=null;current=[];orient('top');panel('未找到 '+code)}
   return true
 }
 $('scan').onclick=async()=>{
-  stop();const id=token
-  dlg.showModal();$('status').textContent='将料袋二维码放入框内'
+  const id=++token
+  scanning=true
+  dlg.showModal()
+  $('status').textContent='将料袋二维码放入框内'
   try{
-    const source=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})
-    if(token!==id){source.getTracks().forEach(t=>t.stop());return}
-    stream=source;video.srcObject=source;await video.play()
+    if(!await camera.acquire(true)||id!==token)return
+    // Present the first preview before starting the CPU-intensive QR reader.
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
     while(id===token && dlg.open){
-      if(video.videoWidth && match(await frame(video),id) && !dlg.open)break
+      if(video.readyState>=2 && video.videoWidth){
+        match(await frame(video,()=>id!==token),id)
+        if(id!==token)break
+      }
       await new Promise(r=>setTimeout(r,185))
     }
   }catch{
-    if(id===token){stop();$('status').textContent='相机不可用，请授权相机或选择相册图片'}
+    if(id===token){stop();$('status').textContent=cameraError}
   }
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden && stream){stop();dlg.close()}
-})
-$('type').onclick=()=>{dlg.close();library(true)}
+window.releaseCamera=()=>{
+  if(scanning){stop();dlg.close()}
+  else camera.release()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.releaseCamera()})
+window.addEventListener('pagehide',window.releaseCamera)
+$('type').onclick=()=>{stop();dlg.close();library(true)}
 $('album').onclick=()=>{stop();$('status').textContent='请选择一张料袋照片';$('photo').click()}
 $('photo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return

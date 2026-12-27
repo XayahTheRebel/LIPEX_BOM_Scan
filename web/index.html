@@ -28,7 +28,7 @@
 <section id="stage">
 <nav><button id="top">正面</button><button id="bottom">背面</button><button id="pads">焊盘</button>
 <button id="home" aria-label="全板" data-icon="fit"></button></nav>
-<div id="view"></div><div id="hint"></div>
+<div id="view"></div><div id="hint"></div><button id="standby" hidden aria-label="关闭待命相机">相机待命 · 关闭</button>
 </section>
 <section id="result"></section>
 <footer><button id="list" data-icon="search">查料</button><button class="primary" id="scan" data-icon="scan">扫描料袋</button></footer>
@@ -40,7 +40,7 @@
 </dialog>
 <dialog id="camera">
 <div class="heading"><strong>扫描料袋</strong><button data-icon="close" aria-label="关闭"></button></div>
-<div id="lens"><video playsinline muted autoplay></video><i></i></div>
+<div id="lens"><video playsinline muted autoplay disablepictureinpicture></video><i></i></div>
 <p id="status"></p>
 <div class="actions"><button id="album" data-icon="image">相册识别</button><button id="type" data-icon="search">手动输入</button></div>
 </dialog>

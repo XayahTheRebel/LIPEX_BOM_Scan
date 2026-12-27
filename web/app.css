@@ -79,6 +79,11 @@ dialog::backdrop,#loading{background:#060c12c9}
 #rows .sub{font-weight:400;margin-bottom:0}
 #camera{text-align:center}
 #lens{position:relative;aspect-ratio:1;margin:18px auto;max-width:52vh;border-radius:16px;overflow:hidden;background:#091116}
+#standby{display:flex;align-self:center;padding:4px 14px 10px;font-size:12px;line-height:20px;height:34px;color:var(--link);background:transparent}
+#standby:before{content:"";height:7px;width:7px;border-radius:50%;background:var(--green)}
+@media(max-height:660px){#standby{position:absolute;right:4px;bottom:4px;height:30px;padding:3px 10px;background:var(--panel);z-index:3}}
+video:not(.live){opacity:0}
+video::-webkit-media-controls,video::-webkit-media-controls-start-playback-button{display:none!important}
 video{height:100%;width:100%;object-fit:cover;position:absolute;inset:0}
 #lens i{position:absolute;inset:12%;border:2px solid #75a7ff;border-radius:18px;box-shadow:0 0 0 100px #00111b55}
 #loading{color:#fff;position:fixed;inset:0;display:grid;place-items:center;z-index:6}

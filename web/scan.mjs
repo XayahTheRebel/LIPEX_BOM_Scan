@@ -1,5 +1,5 @@
 import {prepareZXingModule,readBarcodes} from 'zxing-wasm/reader'
-prepareZXingModule({overrides:{locateFile:()=>new URL('zxing_reader.wasm',location.href).href}})
+prepareZXingModule({fireImmediately:true,overrides:{locateFile:()=>new URL('zxing_reader.wasm',location.href).href}}).catch(()=>{})
 
 const canvas=document.createElement('canvas')
 const ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -15,10 +15,11 @@ async function decode(source,x,y,w,h,max,level){
   }
   return (await readBarcodes(img,{formats:['QRCode','DataMatrix','Code128'],tryHarder:true,maxNumberOfSymbols:6})).map(r=>r.text)
 }
-export async function frame(video){
+export async function frame(video,cancelled){
   const w=video.videoWidth,h=video.videoHeight,s=Math.min(w,h)
   const read=t=>decode(video,(w-s)/2,(h-s)/2,s,s,960,t)
   const raw=await read(0)
+  if(cancelled()||video.readyState<2)return []
   return raw.concat(await read(190))
 }
 export async function photo(file,match,cancelled){
