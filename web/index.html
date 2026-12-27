@@ -5,9 +5,12 @@
 <title>LIPEX · 贴片助手</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script>
 </head><body>
 <input id="file" type="file" hidden><input id="photo" type="file" accept="image/*" hidden>
-<header><span class="logo" data-icon="chip"></span><div><b>LIPEX <em>/ BOM</em></b><div id="name">贴片助手</div></div>
-<button id="import" data-icon="folder">导入</button></header>
+<header><div class="identity"><div class="brand" aria-label="Lipex BOM Scan"><span id="brand-icon">◉</span><span id="brand-text">Lipex</span><b>BOM SCAN</b></div><div id="name"></div></div>
+<button id="theme" aria-label="切换主题"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+<button id="import" data-icon="folder" hidden>导入</button></header>
 <main id="start">
+<div class="intro"><h1>从料袋到焊位</h1><p>导入交互式 BOM，扫码查看元件位置。</p></div>
+<div class="art">
 <svg viewBox="0 0 280 202" class="hero" fill="none" stroke-linejoin="round">
 <g transform="translate(140 99) scale(1 .64) rotate(-32) translate(-98 -68)" stroke="#4ce9c1" stroke-width="1.4">
 <rect y="17" width="196" height="136" rx="13" fill="#123e3e"/><rect width="196" height="136" rx="13" fill="#15554e"/>
@@ -16,10 +19,9 @@
 <path d="M65 67h70M65 48h70M65 86h70M44 34h72" stroke="#ffc56b" stroke-width="12" stroke-dasharray="4 6"/>
 <rect x="66" y="36" width="62" height="62" rx="4" fill="#09232a"/><rect x="66" y="29" width="62" height="62" rx="4" fill="#192e39"/>
 <path d="M83 45v29h27M95 46v16h15" stroke-width="5"/><path d="M24 70h29m87-4h33m-33 15h33" stroke="#ffd48a" stroke-width="8" stroke-dasharray="11 7"/>
-</g><path d="M12 60V30h30m196 0h30v30M12 146v30h30m196 0h30v-30" stroke="#77fade" stroke-width="3"/>
+</g><path d="M12 60V30h30m196 0h30v30M12 146v30h30m196 0h30v-30" stroke="var(--accent)" stroke-width="3"/>
 </svg>
-<h1>扫料袋，找焊位</h1><p>导入嘉立创交互式 BOM 文件<br>扫描标签上的二维码，在 3D 板上定位</p>
-<button class="primary" id="begin" data-icon="folder">选择 BOM 文件</button><small>支持单板 HTML · 仅在本机处理</small>
+</div><div class="begin"><button class="primary" id="begin" data-icon="folder">导入交互式 BOM</button><small>嘉立创 EDA 专业版 · 单板 HTML</small><small>仅在本机解析</small></div>
 </main>
 <main id="work" hidden>
 <div id="progress"><span id="count"></span><div><i id="bar"></i></div><span id="percent"></span></div>

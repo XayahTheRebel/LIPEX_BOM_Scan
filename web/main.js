@@ -3,7 +3,8 @@ import {createView} from './view.mjs'
 import {frame,photo} from './scan.mjs'
 const $=id=>document.getElementById(id)
 const icons={
- chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+ moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  folder:'M3 18V5h7l2 3h9v11H3z M12 11v5m-2-2 2 2 2-2',
  fit:'M3 9V3h6m6 0h6v6m0 6v6h-6M3 15v6h6',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6',
@@ -13,6 +14,25 @@ const icons={
 for(const el of document.querySelectorAll('[data-icon]')){
   el.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[el.dataset.icon]+'"/></svg>')
 }
+const scheme=matchMedia('(prefers-color-scheme: dark)')
+let preference
+try{preference=localStorage.getItem('studio-theme')}catch{}
+function applyTheme(){
+  const systemLight=window.StudioAppearance?.isSystemLight()??!scheme.matches
+  const theme=preference||(systemLight?'light':'dark')
+  const light=theme==='light'
+  document.documentElement.dataset.theme=theme
+  $('theme').setAttribute('aria-label',light?'切换到暗色':'切换到亮色')
+  window.StudioAppearance?.setLight(light)
+}
+$('theme').onclick=()=>{
+  preference=document.documentElement.dataset.theme==='light'?'dark':'light'
+  try{localStorage.setItem('studio-theme',preference)}catch{}
+  applyTheme()
+}
+scheme.addEventListener('change',applyTheme)
+window.addEventListener('system-theme',applyTheme)
+applyTheme()
 function add(parent,tag,text,cls,run){
   const el=document.createElement(tag)
   el.textContent=text||'';el.className=cls||''
@@ -31,6 +51,7 @@ function done(list){return list.filter(p=>state(p)==='done').length}
 function mark(list,newState){
   for(const p of list)states.set(p.ref,newState)
   try{localStorage.setItem(key,JSON.stringify([...states]))}catch{toast('进度仅本次有效，存储空间不足')}
+  view.highlight(current,focus,state)
   panel()
 }
 function panel(msg){
@@ -38,6 +59,7 @@ function panel(msg){
   $('count').textContent='已贴 '+n+' / '+all
   $('percent').textContent=$('bar').style.width=Math.round(n*100/(all||1))+'%'
   result.replaceChildren()
+  result.scrollTop=0
   const line=add(result,'div','','line')
   if(!current.length){
     add(line,'strong',msg||groups.length+' 种物料 · '+board.parts.length+' 个位号')
@@ -67,12 +89,12 @@ function panel(msg){
 }
 function choose(group,p){
   current=group;focus=p||((group.length===1)?group[0]:null)
-  view.highlight(group,focus)
-  orient((focus||group.find(i=>state(i)==='todo')||group[0]).side,focus)
   panel()
+  view.highlight(group,focus,state)
+  orient((focus||group.find(i=>state(i)==='todo')||group[0]).side,focus,false,true,group)
 }
-function orient(side,p,tilt=false){
-  view.fit(side,p,tilt)
+function orient(side,p,tilt=false,animate=true,group=[]){
+  view.fit(side,p,tilt,animate,group)
   for(const s of ['top','bottom'])$(s).classList.toggle('on',s===side&&!tilt)
 }
 async function mount(data){
@@ -86,10 +108,11 @@ async function mount(data){
   board=data;key=id;states=new Map()
   try{states=new Map(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
   groups=groupsOf(data);current=[];focus=null
+  $('import').hidden=false
   $('name').textContent=board.name
   $('hint').textContent=!info.gl?'二维兼容模式':info.approximated?info.approximated+' 个位号使用简化模型':'单指旋转 · 双指缩放或平移'
   $('pads').hidden=!info.gl
-  orient('top',null,info.gl);panel()
+  orient('top',null,info.gl,false);panel()
 }
 $('begin').onclick=$('import').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
@@ -102,8 +125,7 @@ $('file').onchange=async e=>{
   }catch(err){toast(/[\u4e00-\u9fff]/.test(err.message)?err.message:'文件格式不兼容，请检查交互式 BOM')}
   finally{$('loading').hidden=true}
 }
-$('top').onclick=()=>orient('top')
-$('bottom').onclick=()=>orient('bottom')
+for(const side of ['top','bottom'])$(side).onclick=()=>orient(side,null,false,true,current)
 $('home').onclick=()=>orient('top',null,info.gl)
 $('pads').onclick=()=>$('pads').classList.toggle('on',view.toggle())
 function list(){

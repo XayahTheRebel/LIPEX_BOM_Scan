@@ -3,11 +3,16 @@ package studio.lipex.bomscan;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.View;
+import android.view.Window;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -20,19 +25,67 @@ public final class MainActivity extends Activity {
     private PermissionRequest pending;
     private ValueCallback<Uri[]> selection;
 
+    private FrameLayout host;
+    private void systemBars(boolean light) {
+        final int color = light ? 0xfff8fafd : 0xff252c38;
+        host.setBackgroundColor(color);
+        web.setBackgroundColor(color);
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = window.getInsetsController();
+            int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                      | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (bars != null) bars.setSystemBarsAppearance(light ? flags : 0, flags);
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            window.getDecorView().setSystemUiVisibility(light ? flags : 0);
+        }
+        if (Build.VERSION.SDK_INT < 35) {
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+        }
+    }
+    private boolean systemLight() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                != Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        host.requestApplyInsets();
+        web.evaluateJavascript("window.dispatchEvent(new Event('system-theme'))", null);
+    }
+
+    private final class Appearance {
+        @JavascriptInterface public boolean isSystemLight() { return systemLight(); }
+        @JavascriptInterface public void setLight(boolean light) {
+            runOnUiThread(() -> { if (!isDestroyed()) systemBars(light); });
+        }
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(0xff0e161e);
-        if (Build.VERSION.SDK_INT >= 35) {
-            web.setOnApplyWindowInsetsListener((v, insets) -> {
-                android.graphics.Insets pad = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(pad.left, pad.top, pad.right, pad.bottom);
+        host = new FrameLayout(this);
+        host.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        // Resize the WebView itself. WebView padding doesn't constrain the web document.
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            host.setOnApplyWindowInsetsListener((v, insets) -> {
+                int edges = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
+                android.graphics.Insets bars = insets.getInsetsIgnoringVisibility(edges);
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 return WindowInsets.CONSUMED;
             });
+        } else {
+            // Android 8–10 keep the platform's normal decor fitting and adjustResize.
+            host.setFitsSystemWindows(true);
         }
-        setContentView(web);
+        setContentView(host);
+        host.requestApplyInsets();
+        systemBars(systemLight());
+        web.addJavascriptInterface(new Appearance(), "StudioAppearance");
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

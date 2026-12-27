@@ -1,3 +1,4 @@
+import {frameTarget} from './frame.mjs'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const rad=Math.PI/180
@@ -107,6 +108,7 @@ export function createView(el,clicked){
   const fallback=gl?null:canvas.getContext('2d')
   function draw(){
     if(!root||!w||!h)return
+    cam.updateMatrixWorld()
     if(renderer)renderer.render(scene,cam)
     else{
       const ctx=fallback
@@ -121,7 +123,7 @@ export function createView(el,clicked){
       const {p,label}=item
       if(!label)continue
       const offset=item.node.position.clone().project(cam)
-      label.classList.toggle('dot',p!==focus && cam.zoom<3)
+      label.classList.toggle('dot',p!==focus && (cam.zoom<3||selected.length>8))
       label.hidden=isBack!==(p.side==='bottom')
       label.style.left=(offset.x+1)*w/2+'px'
       label.style.top=(1-offset.y)*h/2+'px'
@@ -138,16 +140,52 @@ export function createView(el,clicked){
   }
   ctrl.addEventListener('change',draw)
   new ResizeObserver(size).observe(el)
-  function fit(side='top',p,tilt=false){
-    if(!rect)return
-    reverse=side==='bottom'
-    ctrl.target.set(p?.x??rect.x+rect.w/2,p?.y??rect.y+rect.h/2,0)
-    const d=Math.max(rect.w,rect.h)*3
-    cam.position.copy(ctrl.target).add(new T.Vector3(tilt ? .07 : 0,tilt ? -.42 : 0,reverse?-1:1).multiplyScalar(d))
-    cam.zoom=p?Math.max(1,Math.min(10,(cam.right-cam.left)/Math.max(13,p.w*3),(cam.top-cam.bottom)/Math.max(13,p.h*3))):1
-    cam.updateProjectionMatrix();ctrl.update();draw()
+  let flight,readState
+  const stopFlight=()=>{
+    if(flight!=null)cancelAnimationFrame(flight)
+    flight=null
   }
-  function highlight(list,p){
+  ctrl.addEventListener('start',stopFlight)
+  canvas.addEventListener('pointerdown',stopFlight,{capture:true})
+  function fit(side='top',p,tilt=false,animate=false,group=[]){
+    if(!rect)return
+    stopFlight()
+    // Re-measure after the result sheet changes height, before starting the move.
+    if(w!==el.clientWidth||h!==el.clientHeight)size()
+    const visible=p?[p]:group.filter(item=>item.side===side)
+    const end=frameTarget(rect,visible,cam.right-cam.left,cam.top-cam.bottom)
+    const from=ctrl.target.clone(),to=new T.Vector3(end.x,end.y,0)
+    const wasBack=cam.position.z<ctrl.target.z
+    const backView=side==='bottom',startZoom=cam.zoom
+    const delta=cam.position.clone().sub(from)
+    const distance=Math.max(rect.w,rect.h)*3
+    const start=new T.Spherical().setFromVector3(delta)
+    const finish=new T.Spherical().setFromVector3(new T.Vector3(tilt ? .07 : 0,tilt ? -.42 : 0,backView?-1:1).multiplyScalar(distance))
+    const turn=Math.atan2(Math.sin(finish.theta-start.theta),Math.cos(finish.theta-start.theta))
+    const smooth=animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    let begin
+    const length=wasBack===backView?530:670
+    const update=now=>{
+      begin??=now
+      const t=smooth?Math.min(1,Math.max(0,(now-begin)/length)):1
+      const ease=t*t*(3-2*t)
+      ctrl.target.lerpVectors(from,to,ease)
+      reverse=ease<.5?wasBack:backView
+      const spin=gl?ease:(ease<.5?0:1)
+      cam.position.setFromSphericalCoords(
+        T.MathUtils.lerp(start.radius,finish.radius,ease),
+        T.MathUtils.lerp(start.phi,finish.phi,spin),start.theta+turn*spin
+      ).add(ctrl.target)
+      cam.zoom=startZoom*Math.pow(end.zoom/startZoom,ease)
+      cam.updateProjectionMatrix()
+      if(!ctrl.update())draw()
+      flight=t<1?requestAnimationFrame(update):null
+    }
+    if(smooth)flight=requestAnimationFrame(update)
+    else update(performance.now())
+  }
+  function highlight(list,p,getState){
+    if(getState)readState=getState
     selected=list;focus=p
     for(const item of items){
       const on=list.includes(item.p)
@@ -157,6 +195,8 @@ export function createView(el,clicked){
       if(on){
         const mark=document.createElement('button')
         mark.className='mark'+(p===item.p?' active':' dot')
+        const state=readState?.(item.p)
+        if(state)mark.classList.add('state-'+state)
         mark.setAttribute('aria-label',item.p.ref)
         mark.textContent=item.p.ref
         mark.onclick=()=>clicked(item.p)
@@ -166,6 +206,7 @@ export function createView(el,clicked){
     draw()
   }
   function mount(board){
+    stopFlight()
     const line=outline(board),box=new T.Box2().setFromPoints(line)
     const bounds={x:box.min.x,y:box.min.y,w:box.max.x-box.min.x,h:box.max.y-box.min.y}
     if(!(bounds.w>.1&&bounds.h>.1&&bounds.w<3000&&bounds.h<3000))throw Error('板框尺寸异常')
