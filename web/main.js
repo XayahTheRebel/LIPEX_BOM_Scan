@@ -207,25 +207,41 @@ $('query').oninput=list
 $('query').onkeydown=e=>{if(e.key==='Enter' && $('rows').childElementCount===1)$('rows').firstChild.click()}
 const dlg=$('camera'),video=dlg.querySelector('video')
 const cameraError='相机不可用，请授权相机或选择相册图片'
+const cameraStates={
+  off:'已关闭',starting:'启动中',standby:'待命',scanning:'扫码中',
+  paused:'暂停',denied:'未授权',error:'不可用',lost:'已断开'
+}
+const canClose=status=>['starting','standby','paused','scanning'].includes(status)
+function cameraState(status){
+  const text=cameraStates[status]
+  for(const el of [$('standby'),$('scanState')]){
+    el.dataset.state=status
+    el.querySelector('span').textContent=text
+  }
+  const title='相机'+text+'，点击'+(canClose(status)?'关闭相机':'打开扫码')
+  $('standby').setAttribute('aria-label',title)
+  $('standby').title=title
+}
 let scanning=false
 const camera=previewCamera(video,{
   getStream:()=>navigator.mediaDevices.getUserMedia({
     video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false
   }),
-  onWarm:ready=>{
-    $('standby').hidden=!ready
-  },
-  onLost:()=>{token++;$('status').textContent=cameraError}
+  onState:cameraState,
+  onLost:()=>{token++;scanning=false;$('status').textContent='相机已断开，请重新扫码或选择相册图片'}
 })
 // Only prewarm on Android with an existing grant, never prompt during import.
 function warmCamera(){
   if(board&&!document.hidden&&!dlg.open&&window.StudioAppearance?.cameraGranted?.())camera.acquire(false)
 }
-$('standby').onclick=()=>camera.release()
+$('standby').onclick=()=>{
+  if(canClose(camera.status))camera.release()
+  else $('scan').click()
+}
 function stop(keep=false){
   token++
   if(keep && scanning && !document.hidden)camera.standby()
-  else camera.release()
+  else if(!keep || canClose(camera.status))camera.release()
   scanning=false
 }
 function closeScanner(){
@@ -263,14 +279,18 @@ $('scan').onclick=async()=>{
     // Present the first preview before starting the CPU-intensive QR reader.
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
     while(id===token && dlg.open){
-      if(video.readyState>=2 && video.videoWidth){
+      if(camera.ready()){
         match(await frame(video,()=>id!==token),id)
         if(id!==token)break
       }
       await new Promise(r=>setTimeout(r,185))
     }
   }catch{
-    if(id===token){stop();$('status').textContent=cameraError}
+    if(id===token){
+      if(canClose(camera.status))stop()
+      else scanning=false
+      $('status').textContent=camera.status==='denied'?'未获得相机权限，请允许相机访问或选择相册图片':cameraError
+    }
   }
 }
 window.releaseCamera=()=>{

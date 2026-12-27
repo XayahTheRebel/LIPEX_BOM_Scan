@@ -128,8 +128,15 @@ nav{position:absolute;inset:var(--inset) var(--inset) auto;z-index:2;pointer-eve
 nav button,.chips button{font-size:13px;height:40px;padding:0 13px;border-radius:9px}
 .faces button{background:transparent;color:var(--muted);width:clamp(45px,15vw,60px);height:36px;padding:0}
 nav>button{width:44px;height:44px;padding:0;color:var(--text);border-radius:13px}
-#standby{position:relative}
-#standby:after{content:"";position:absolute;top:7px;right:6px;width:8px;height:8px;box-shadow:0 0 0 2px var(--panel);border-radius:50%;background:var(--green)}
+#standby{width:80px}
+.cam-state{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.cam-state svg{width:19px;height:19px}
+.cam-state[data-state=off] svg{opacity:.8}
+.cam-state[data-state=standby]{color:var(--green)}
+.cam-state[data-state=scanning]{color:var(--link)}
+.cam-state:is([data-state=starting],[data-state=paused]){color:var(--amber)}
+.cam-state:is([data-state=error],[data-state=denied],[data-state=lost]){color:#ff9995}
+:root[data-theme=light] .cam-state:is([data-state=error],[data-state=denied],[data-state=lost]){color:#ae3038}
 .faces .on{color:var(--link);background:var(--selected)}
 .done,.actions .done{color:var(--green);background:var(--success)}
 #result{padding:18px 18px 4px;border-radius:18px 18px 0 0;box-shadow:var(--shadow);background:var(--panel);max-height:38vh;overflow:auto}
@@ -196,9 +203,14 @@ video{height:100%;width:100%;object-fit:cover;position:absolute;inset:0}
  nav{gap:4px}
  .faces button{width:44px}
  nav>button{width:39px}
+ #standby{width:68px;gap:3px}
  .has-part em{font-size:12px}
 }
 @media(orientation:landscape) and (max-width:540px) and (max-height:520px){
  nav{flex-wrap:wrap}
  .faces{width:100%;justify-content:space-around}
+}
+@media(max-width:300px){
+ #standby{width:62px;gap:2px}
+ .faces button{width:39px}
 }

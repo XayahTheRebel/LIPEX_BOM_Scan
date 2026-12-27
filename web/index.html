@@ -74,7 +74,7 @@
 <div id="view"></div>
 <nav aria-label="板卡视图">
 <div class="faces"><button id="top">正面</button><button id="bottom">背面</button><button id="pads" aria-pressed="false">焊盘</button></div>
-<button id="standby" hidden aria-label="关闭待命相机" data-icon="camera"></button>
+<button id="standby" class="cam-state" data-icon="camera"><span aria-live="polite">关闭</span></button>
 <button id="home" aria-label="全板" data-icon="fit"></button>
 </nav>
 </section>
@@ -87,7 +87,7 @@
 <div id="rows"></div>
 </dialog>
 <dialog id="camera">
-<div class="heading"><strong>扫描料袋</strong><button data-icon="close" aria-label="关闭"></button></div>
+<div class="heading"><strong>扫描料袋</strong><span id="scanState" class="cam-state" data-icon="camera"><span aria-live="polite">关闭</span></span><button data-icon="close" aria-label="关闭"></button></div>
 <div id="lens"><video playsinline muted autoplay disablepictureinpicture></video><i></i></div>
 <p id="status"></p>
 <div class="actions"><button id="album" data-icon="image">相册识别</button><button id="type" data-icon="search">手动输入</button></div>
